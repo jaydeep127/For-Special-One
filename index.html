@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>3D Heart with Question & Crying Boy</title>
+<style>
+:root{
+  --bg:#0e0f1a;
+  --heart-red:#ff2d55;
+  --blue-glow:#00bfff;
+}
+html,body{
+  margin:0; height:100%;
+  background: radial-gradient(circle at center, #071026 0%, #000 100%);
+  font-family: 'Poppins', sans-serif;
+  color:white; overflow:hidden;
+}
+.stage{
+  display:flex; align-items:center; justify-content:center;
+  height:100%; perspective:1200px; position:relative;
+}
+
+/* Heart */
+.heart-wrap{width:420px;height:420px;position:relative;transition:transform 0.9s ease;}
+svg{width:100%;height:100%;}
+.half{transition:transform 0.9s ease;}
+.broken .left{transform:translate(-240px,-40px) rotateZ(-12deg);}
+.broken .right{transform:translate(240px,-40px) rotateZ(12deg);}
+.rejoin .left,.rejoin .right{transform:translate(0,0);}
+.heart-text{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(0.9);
+opacity:0;font-size:28px;font-weight:700;transition:opacity 0.9s ease,transform 0.9s ease;}
+.rejoin .heart-text{opacity:1;transform:translate(-50%,-50%) scale(1);
+text-shadow:0 0 10px var(--blue-glow),0 0 25px var(--blue-glow);
+animation:pulse 2s infinite;}
+@keyframes pulse{0%{text-shadow:0 0 10px var(--blue-glow);}50%{text-shadow:0 0 25px var(--blue-glow);}100%{text-shadow:0 0 10px var(--blue-glow);}}
+
+/* Question */
+.question{
+  position:absolute;top:15%;left:50%;transform:translateX(-50%);
+  text-align:center;opacity:0;pointer-events:none;transition:opacity 1s ease;
+}
+.show-question{opacity:1;pointer-events:auto;}
+.question h2{
+  font-size:22px;
+  color:white;
+  text-shadow:0 0 10px var(--blue-glow),0 0 25px var(--blue-glow);
+}
+.btns{display:flex;justify-content:center;gap:12px;margin-top:10px;}
+button.opt{
+  padding:10px 20px;font-size:16px;border:none;border-radius:10px;
+  background:rgba(255,255,255,0.05);color:white;cursor:pointer;
+  transition:all 0.3s ease;position:relative;overflow:hidden;
+}
+button.opt::after{
+  content:"";position:absolute;inset:0;opacity:0;
+  background:radial-gradient(circle, var(--blue-glow) 0%, transparent 70%);
+  filter:blur(12px);transition:opacity 0.3s ease;
+}
+button.opt:hover{box-shadow:0 0 15px var(--blue-glow);}
+button.opt:active::after{opacity:1;}
+
+/* 3D Crying boy container */
+#threeOverlay{
+  position:absolute;bottom:5%;left:50%;transform:translateX(-50%);
+  width:380px;height:300px;opacity:0;transition:opacity 0.5s ease;
+}
+#threeOverlay.show{opacity:1;}
+
+@media(max-width:480px){
+  .heart-wrap{width:300px;height:300px;}
+  .question{top:10%;}
+  #threeOverlay{width:280px;height:220px;}
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <!-- Heart -->
+  <div id="heartWrap" class="heart-wrap broken">
+    <svg viewBox="0 0 120 110">
+      <defs>
+        <path id="heartPath" d="M60 95 L55 90 C18 68 6 46 20 29 C31 15 48 18 60 33 C72 18 89 15 100 29 C114 46 102 68 65 90 L60 95 Z" />
+        <clipPath id="leftClip"><rect x="0" y="0" width="60" height="110" /></clipPath>
+        <clipPath id="rightClip"><rect x="60" y="0" width="60" height="110" /></clipPath>
+      </defs>
+      <g class="half left" clip-path="url(#leftClip)">
+        <use href="#heartPath" fill="var(--heart-red)" />
+      </g>
+      <g class="half right" clip-path="url(#rightClip)">
+        <use href="#heartPath" fill="var(--heart-red)" />
+      </g>
+    </svg>
+    <div class="heart-text">i love you tuli</div>
+  </div>
+
+  <!-- Question -->
+  <div id="question" class="question">
+    <h2> you love me?</h2>
+    <div class="btns">
+      <button id="yesBtn" class="opt">Yes</button>
+    </div>
+  </div>
+
+  <!-- 3D overlay -->
+  <div id="threeOverlay"></div>
+</div>
+
+<!-- Three.js -->
+<script src="https://unpkg.com/three@0.152.2/build/three.min.js"></script>
+<script>
+const heart=document.getElementById("heartWrap");
+const q=document.getElementById("question");
+const yes=document.getElementById("yesBtn");
+const no=document.getElementById("noBtn");
+const threeOverlay=document.getElementById("threeOverlay");
+
+window.onload=()=>setTimeout(()=>q.classList.add("show-question"),700);
+
+yes.onclick=()=>{
+  heart.classList.remove("broken");
+  heart.classList.add("rejoin");
+  q.classList.remove("show-question");
+  yes.disabled=no.disabled=true;
+  flashBtn(yes);
+  hide3D();
+};
+no.onclick=()=>{
+  q.classList.remove("show-question");
+  yes.disabled=no.disabled=true;
+  flashBtn(no);
+  show3D();
+};
+
+/* Flash blue glow on click */
+function flashBtn(btn){
+  btn.style.boxShadow=`0 0 30px ${getComputedStyle(document.documentElement)
+    .getPropertyValue('--blue-glow')}`;
+  setTimeout(()=>btn.style.boxShadow="",400);
+}
+
+/* Three.js crying boy */
+let renderer,scene,camera,boy,clock,tears=[];
+function show3D(){
+  threeOverlay.classList.add("show");
+  if(!renderer) init3D();
+}
+function hide3D(){
+  threeOverlay.classList.remove("show");
+}
+
+function init3D(){
+  const w=threeOverlay.clientWidth,h=threeOverlay.clientHeight;
+  renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  renderer.setSize(w,h);
+  threeOverlay.appendChild(renderer.domElement);
+  scene=new THREE.Scene();
+  camera=new THREE.PerspectiveCamera(45,w/h,0.1,1000);
+  camera.position.set(0,1.4,3);
+  clock=new THREE.Clock();
+
+  const light=new THREE.PointLight(0x00bfff,1.5,10);
+  light.position.set(0,2,2);
+  scene.add(new THREE.AmbientLight(0xffffff,0.5),light);
+
+  boy=new THREE.Group();
+  const skin=new THREE.MeshStandardMaterial({color:0xffd9b6});
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.35,32,32),skin);
+  head.position.y=1;
+  const body=new THREE.Mesh(new THREE.BoxGeometry(0.7,1,0.4),
+    new THREE.MeshStandardMaterial({color:0x2b6cff}));
+  body.position.y=0;
+  boy.add(head,body);
+  scene.add(boy);
+
+  const tearGeo=new THREE.SphereGeometry(0.03,8,8);
+  const tearMat=new THREE.MeshStandardMaterial({color:0x9ad3ff,emissive:0x77ccff});
+  for(let i=0;i<10;i++){
+    const t=new THREE.Mesh(tearGeo,tearMat);
+    t.visible=false;scene.add(t);tears.push(t);
+  }
+  animate();
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  const t=clock.getElapsedTime();
+  if(boy) boy.rotation.y=Math.sin(t*0.7)*0.1;
+  if(Math.random()<0.05) spawnTear();
+  for(const t of tears){
+    if(t.visible){
+      t.position.y-=0.05;
+      if(t.position.y<-1)t.visible=false;
+    }
+  }
+  renderer.render(scene,camera);
+}
+
+function spawnTear(){
+  const t=tears.find(x=>!x.visible);
+  if(!t)return;
+  const xOff=Math.random()>0.5?0.1:-0.1;
+  t.position.set(xOff,1,0.3);
+  t.visible=true;
+}
+</script>
+</body>
+</html>
